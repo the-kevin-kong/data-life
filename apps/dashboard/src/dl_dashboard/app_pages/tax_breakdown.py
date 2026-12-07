@@ -192,8 +192,16 @@ act_net_earned_401k = act_net_sched_c - (calc_se_tax(act_net_sched_c * 0.9235, a
 act_max_employer_cap = act_net_earned_401k * 0.20
 act_rem_employer = act_max_employer_cap - act_employer_401k
 # 415(c) is per-plan, so Bombas deferrals don't count against the Solo cap.
-act_max_mega_cap = min(act_net_earned_401k, 72000.0)
-act_rem_mega = act_max_mega_cap - act_max_employer_cap - act_after_tax_cash
+# For the self-employed, 415(c) "compensation" is earned income *after* the
+# deduction for employer contributions (IRC 401(c)(2), Pub 560), so each employer
+# dollar both uses room and shrinks the cap: after-tax room = N - 2 * employer.
+act_max_mega_cap = min(act_net_earned_401k - act_employer_401k, 72000.0)
+act_rem_mega = act_max_mega_cap - act_employer_401k - act_after_tax_cash
+act_rem_mega_emp_maxed = (
+    min(act_net_earned_401k - act_max_employer_cap, 72000.0)
+    - act_max_employer_cap
+    - act_after_tax_cash
+)
 
 # YE Estimation
 ye_net_sched_c = ye_sched_c_inc + ye_sched_c_exp + ye_home_office
@@ -201,8 +209,11 @@ ye_household_gross = ye_w2_gross + ye_ira_withdrawal + ye_net_sched_c
 ye_net_earned_401k = ye_net_sched_c - (calc_se_tax(ye_net_sched_c * 0.9235, ye_w2_gross) / 2)
 ye_max_employer_cap = ye_net_earned_401k * 0.20
 ye_rem_employer = ye_max_employer_cap - ye_employer_401k
-ye_max_mega_cap = min(ye_net_earned_401k, 72000.0)
-ye_rem_mega = ye_max_mega_cap - ye_max_employer_cap - ye_after_tax_cash
+ye_max_mega_cap = min(ye_net_earned_401k - ye_employer_401k, 72000.0)
+ye_rem_mega = ye_max_mega_cap - ye_employer_401k - ye_after_tax_cash
+ye_rem_mega_emp_maxed = (
+    min(ye_net_earned_401k - ye_max_employer_cap, 72000.0) - ye_max_employer_cap - ye_after_tax_cash
+)
 
 # Taxes Paid Log
 act_total_fed_paid = act_fed_withheld_w2 + act_fed_withheld_ira + act_fed_estimated
@@ -300,6 +311,11 @@ solo_401k_rows: list[Row] = [
     ("Solo 401k total addition cap", act_max_mega_cap, ye_max_mega_cap),
     ("After-tax cash contributed", act_after_tax_cash, ye_after_tax_cash),
     ("Remaining mega backdoor capacity", act_rem_mega, ye_rem_mega),
+    (
+        "Remaining mega backdoor capacity (if employer maxed)",
+        act_rem_mega_emp_maxed,
+        ye_rem_mega_emp_maxed,
+    ),
 ]
 
 taxes_paid_rows: list[Row] = [
